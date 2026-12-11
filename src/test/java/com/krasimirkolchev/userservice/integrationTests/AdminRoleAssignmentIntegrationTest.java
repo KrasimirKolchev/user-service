@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class AdminRoleAssignmentIntegrationTests extends BaseIntegrationTest {
+class AdminRoleAssignmentIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void assignRole_whenAdmin_shouldAssignRoleInKeycloak() throws Exception {

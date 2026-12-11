@@ -33,7 +33,7 @@ import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class UserRegistrationIntegrationTests extends BaseIntegrationTest {
+class UserRegistrationIntegrationTest extends BaseIntegrationTest {
     @Autowired
     private OutboxPublisher outboxPublisher;
 
