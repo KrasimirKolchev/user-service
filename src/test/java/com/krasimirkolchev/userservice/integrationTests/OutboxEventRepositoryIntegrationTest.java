@@ -8,7 +8,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class OutboxEventRepositoryTest extends BaseIntegrationTest {
+class OutboxEventRepositoryIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void save_shouldPersistOutboxEvent() {
