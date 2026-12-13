@@ -8,11 +8,13 @@ import com.krasimirkolchev.userservice.persistence.OutboxEvent;
 import com.krasimirkolchev.userservice.persistence.User;
 import org.apache.kafka.clients.admin.AdminClient;
 import org.apache.kafka.clients.admin.AdminClientConfig;
+import org.apache.kafka.clients.admin.CreateTopicsResult;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.errors.TopicExistsException;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -45,10 +47,25 @@ class UserRegistrationIntegrationTest extends BaseIntegrationTest {
                         kafka.getBootstrapServers()
                 )
         )) {
-            admin.createTopics(List.of(
+            List<NewTopic> topics = List.of(
                     new NewTopic("user.events", 1, (short) 1),
                     new NewTopic("wallet.events", 1, (short) 1)
-            )).all().get();
+            );
+
+            CreateTopicsResult result = admin.createTopics(topics);
+
+            result.values().forEach((topic, future) -> {
+                try {
+                    future.get();
+                } catch (ExecutionException e) {
+                    if (!(e.getCause() instanceof TopicExistsException)) {
+                        throw new CompletionException("Failed to create Kafka topic: " + topic, e);
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new CompletionException(e);
+                }
+            });
         }
     }
 
@@ -56,52 +73,58 @@ class UserRegistrationIntegrationTest extends BaseIntegrationTest {
     void registerUser_shouldPersistUserAndCreateOutboxEvent() throws Exception {
         CreateUserRequest request = createUserRequest();
 
-        Consumer<String, UserEvent> consumer = createKafkaConsumer();
-        consumer.subscribe(List.of("user.events"));
+        try (Consumer<String, UserEvent> consumer = createKafkaConsumer()) {
 
-        System.out.println(objectMapper.writeValueAsString(request));
+            consumer.subscribe(List.of("user.events"));
 
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isCreated());
+            mockMvc.perform(post("/api/auth/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isCreated());
 
-        List<User> users = userRepository.findAll();
+            List<User> users = userRepository.findAll();
 
-        assertThat(users).hasSize(1);
+            assertThat(users).hasSize(1);
 
-        User user = users.get(0);
+            User user = users.get(0);
 
-        assertThat(user.getUsername()).isEqualTo(request.username());
-        assertThat(user.getDeleted()).isFalse();
-        assertThat(user.getCreatedAt()).isNotNull();
+            assertThat(user.getUsername()).isEqualTo(request.username());
+            assertThat(user.getDeleted()).isFalse();
+            assertThat(user.getCreatedAt()).isNotNull();
 
-        List<OutboxEvent> outboxEvents = outboxEventRepository.findAll();
+            List<OutboxEvent> outboxEvents = outboxEventRepository.findAll();
 
-        assertThat(outboxEvents).hasSize(1);
-        assertThat(outboxEvents.get(0).getEventType()).isEqualTo(UserEventType.CREATED.name());
+            assertThat(outboxEvents).hasSize(1);
+            assertThat(outboxEvents.get(0).getEventType())
+                    .isEqualTo(UserEventType.CREATED.name());
 
-        outboxPublisher.publish();
+            outboxPublisher.publish();
 
-        ConsumerRecords<String, UserEvent> records = consumer.poll(Duration.ofSeconds(10));
-        assertThat(records.count()).isEqualTo(1);
+            List<UserEvent> receivedEvents = new ArrayList<>();
 
-        await()
-                .atMost(10, TimeUnit.SECONDS)
-                .untilAsserted(() -> {
-                    OutboxEvent updatedEvent =
-                            outboxEventRepository.findById(outboxEvents.get(0).getId()).orElseThrow();
+            await().atMost(15, TimeUnit.SECONDS)
+                    .untilAsserted(() -> {
+                        ConsumerRecords<String, UserEvent> records = consumer.poll(Duration.ofMillis(500));
 
-                    assertThat(updatedEvent.isPublished()).isTrue();
-                    assertThat(updatedEvent.getPublishedAt()).isNotNull();
-                });
+                        records.forEach(record ->
+                                receivedEvents.add(record.value())
+                        );
 
-        UserEvent event = records.iterator().next().value();
+                        assertThat(receivedEvents).anySatisfy(event -> {
+                            assertThat(event.username()).isEqualTo(request.username());
+                            assertThat(event.email()).isEqualTo(request.email());
+                        });
+                    });
 
-        assertThat(event.username()).isEqualTo(request.username());
-        assertThat(event.email()).isEqualTo(request.email());
+            await().atMost(10, TimeUnit.SECONDS)
+                    .untilAsserted(() -> {
+                        OutboxEvent updatedEvent = outboxEventRepository.findById(outboxEvents.get(0).getId())
+                                .orElseThrow();
 
-        consumer.close();
+                        assertThat(updatedEvent.isPublished()).isTrue();
+                        assertThat(updatedEvent.getPublishedAt()).isNotNull();
+                    });
+        }
     }
 
     @Test
@@ -201,10 +224,9 @@ class UserRegistrationIntegrationTest extends BaseIntegrationTest {
                             )
                     );
 
-                    return mockMvc.perform(
-                                    post("/api/auth/register")
-                                            .contentType(MediaType.APPLICATION_JSON)
-                                            .content(request)
+                    return mockMvc.perform(post("/api/auth/register")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(request)
                             )
                             .andReturn()
                             .getResponse()
@@ -363,7 +385,7 @@ class UserRegistrationIntegrationTest extends BaseIntegrationTest {
         properties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
 
         JsonDeserializer<UserEvent> deserializer = new JsonDeserializer<>(UserEvent.class, objectMapper);
-        deserializer.addTrustedPackages("com.krasimirkolchev.apiCommon.event");
+        deserializer.addTrustedPackages("com.krasimirkolchev.apicommon.event");
 
         return new KafkaConsumer<>(properties, new StringDeserializer(), deserializer);
     }

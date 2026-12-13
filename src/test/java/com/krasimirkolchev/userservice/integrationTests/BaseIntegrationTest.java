@@ -57,6 +57,11 @@ public abstract class BaseIntegrationTest {
 
     protected static Proxy kafkaProxy;
 
+    /*
+     * Infrastructure startup order is intentional:
+     * Toxiproxy must be started and configured before Kafka,
+     * because Kafka advertises the proxy address to clients.
+     */
     static {
         mysql.start();
         keycloak.start();
