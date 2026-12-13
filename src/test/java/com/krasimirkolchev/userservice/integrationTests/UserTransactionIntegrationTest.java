@@ -79,7 +79,6 @@ class UserTransactionIntegrationTest extends BaseIntegrationTest {
 
         assertThat(userRepository.findAll()).isEmpty();
         assertThat(outboxEventRepository.findAll()).isEmpty();
-        assertThat(outboxEventRepository.findAll()).isEmpty();
 
         List<UserRepresentation> keycloakUsers = keycloak.realm("fintech-test")
                 .users()

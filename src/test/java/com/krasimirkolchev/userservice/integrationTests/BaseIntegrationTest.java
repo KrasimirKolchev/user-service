@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.krasimirkolchev.userservice.persistence.OutboxEventRepository;
 import com.krasimirkolchev.userservice.persistence.UserRepository;
 import dasniko.testcontainers.keycloak.KeycloakContainer;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -118,6 +119,12 @@ public abstract class BaseIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        userRepository.deleteAllInBatch();
+        outboxEventRepository.deleteAllInBatch();
+    }
+
+    @AfterEach
+    void tearDown() {
         userRepository.deleteAllInBatch();
         outboxEventRepository.deleteAllInBatch();
     }
