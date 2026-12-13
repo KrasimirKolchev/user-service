@@ -28,6 +28,14 @@
         <skip.unit.tests>false</skip.unit.tests>
     </properties>
 
+    <repositories>
+        <repository>
+            <id>github</id>
+            <name>GitHub Packages</name>
+            <url>https://maven.pkg.github.com/KrasimirKolchev/api-common</url>
+        </repository>
+    </repositories>
+
     <dependencyManagement>
         <dependencies>
             <dependency>
