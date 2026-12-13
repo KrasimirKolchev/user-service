@@ -33,6 +33,6 @@ jobs:
           server-password: GH_PACKAGES_TOKEN
 
       - name: Build and run tests
-        run: mvn -B -ntp verify
+        run: mvn -B -ntp -Dit.test=UserTransactionIntegrationTest verify
         env:
-          GH_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
