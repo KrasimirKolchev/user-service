@@ -30,6 +30,7 @@
 
         <sonar.organization>krasimirkolchev</sonar.organization>
         <sonar.projectKey>KrasimirKolchev_user-service</sonar.projectKey>
+        <sonar.projectName>user-service</sonar.projectName>
         <sonar.coverage.jacoco.xmlReportPaths>
             target/site/jacoco-merged/jacoco.xml
         </sonar.coverage.jacoco.xmlReportPaths>
